@@ -9,7 +9,7 @@
 
     <!-- Package / assembly metadata (replaces AssemblyInfo.cs) -->
     <PackageId>Noffz.DeviceDiscovery</PackageId>
-    <Version>1.1.0</Version>
+    <Version>1.2.0</Version>
     <Authors>Peter George</Authors>
     <Company>Noffz Technologies</Company>
     <Description>USB/COM port discovery by VID/PID/serial, including FTDI composite device handling.</Description>

@@ -40,6 +40,35 @@ namespace Noffz.DeviceDiscovery
             return "";
         }
 
+        /// <summary>
+        /// Returns the COM port names of every device matching the given VID/PID
+        /// (e.g. "COM7"). Returns an empty list if none are found.
+        /// Unlike <see cref="FindComPort"/>, this does not stop at the first match,
+        /// so it can be used when several identical devices are connected.
+        /// </summary>
+        public static IReadOnlyList<string> FindAllComPorts(string vid, string pid)
+        {
+            string query = "SELECT * FROM Win32_PnPEntity WHERE DeviceID LIKE '%VID_" + vid + "%' AND DeviceID LIKE '%PID_" + pid + "%'";
+            var ports = new List<string>();
+
+            using (var searcher = new ManagementObjectSearcher(query))
+            {
+                foreach (ManagementObject device in searcher.Get())
+                {
+                    string name = device["Name"]?.ToString();
+                    if (name == null)
+                        continue;
+
+                    // Example Name: "USB Serial Device (COM7)"
+                    var match = Regex.Match(name, @"\(COM\d+\)");
+                    if (match.Success)
+                        ports.Add(match.Value.Trim('(', ')'));
+                }
+            }
+
+            return ports;
+        }
+
         public static string FindComPortForCompositeDevice(string vid, string pid, string sn = "")
         {
             string vidPidPattern = "VID_" + vid + "&PID_" + pid;
