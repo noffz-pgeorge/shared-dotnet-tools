@@ -13,6 +13,12 @@ namespace Noffz.NiSoftware.Rfmx
     /// <param name="AssemblyKey">Key in .NET assembly names, as in "NationalInstruments.RFmx.&lt;key&gt;MX.Fx40.dll".</param>
     public sealed record RfmxPersonality(string Name, string PackageKey, string AssemblyKey)
     {
+        /// <summary>
+        /// Instrument model to simulate when checking this personality's license, if a VST won't do
+        /// (e.g. "5633" for VNA). Null means use the checker's default (a VST).
+        /// </summary>
+        public string? SimulatedModel { get; init; }
+
         public override string ToString() => Name;
     }
 
@@ -30,7 +36,7 @@ namespace Noffz.NiSoftware.Rfmx
         public static readonly RfmxPersonality SpecAn = new("SpecAn", "specan", "SpecAn");
         public static readonly RfmxPersonality Tdscdma = new("Tdscdma", "tdscdma", "Tdscdma");
         public static readonly RfmxPersonality Uwb = new("Uwb", "uwb", "Uwb");
-        public static readonly RfmxPersonality Vna = new("Vna", "vna", "Vna");
+        public static readonly RfmxPersonality Vna = new("Vna", "vna", "Vna") { SimulatedModel = "5633" }; // needs a VNA, not a VST
         public static readonly RfmxPersonality Wcdma = new("Wcdma", "wcdma", "Wcdma");
         public static readonly RfmxPersonality Wlan = new("Wlan", "wlan", "Wlan");
 

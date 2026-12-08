@@ -19,6 +19,12 @@ namespace Noffz.NiSoftware.Rfmx
         /// <summary>The personality isn't installed.</summary>
         NotInstalled,
 
+        /// <summary>
+        /// The simulated instrument doesn't support this personality (error -380016), so its license
+        /// couldn't be checked. See <see cref="RfmxPersonality.SimulatedModel"/>.
+        /// </summary>
+        NotSupported,
+
         /// <summary>The check failed for another reason; see <see cref="RfmxLicenseCheckResult.Steps"/>.</summary>
         Error,
     }
@@ -49,7 +55,10 @@ namespace Noffz.NiSoftware.Rfmx
         /// </summary>
         public string? AssemblyDirectory { get; set; }
 
-        /// <summary>VST model to simulate, e.g. "5841". Any model the installed RFmx supports works.</summary>
+        /// <summary>
+        /// VST model to simulate, e.g. "5841". Any model the installed RFmx supports works.
+        /// Personalities with their own <see cref="RfmxPersonality.SimulatedModel"/> (e.g. VNA) use that instead.
+        /// </summary>
         public string SimulatedModel { get; set; } = "5841";
 
         /// <summary>
@@ -81,6 +90,9 @@ namespace Noffz.NiSoftware.Rfmx
     {
         /// <summary>RFmx error code for "License verification for RFmx&lt;personality&gt; Failed."</summary>
         public const int LicenseVerificationFailedErrorCode = -686283;
+
+        /// <summary>RFmx error code for "the calling function is not supported on the Initialized RFmx Session".</summary>
+        public const int NotSupportedOnSessionErrorCode = -380016;
 
         private const string SimulatedResource = "NoffzRfmxLicenseCheck";
         private const string InstrAssemblyFileName = "NationalInstruments.RFmx.InstrMX.Fx40.dll";
@@ -127,7 +139,6 @@ namespace Noffz.NiSoftware.Rfmx
                 return results;
             }
 
-            string sessionOptions = $"Simulate=1, DriverSetup=Model:{options.SimulatedModel}";
             foreach (var personality in requested)
             {
                 if (installed != null && !installed.Contains(personality))
@@ -144,6 +155,8 @@ namespace Noffz.NiSoftware.Rfmx
                     continue;
                 }
 
+                string model = personality.SimulatedModel ?? options.SimulatedModel;
+                string sessionOptions = $"Simulate=1, DriverSetup=Model:{model}";
                 results.Add(new PersonalityCheck(personality, assemblyPath, instrType, sessionOptions).Run());
             }
 
@@ -225,8 +238,30 @@ namespace Noffz.NiSoftware.Rfmx
         {
             ex = Unwrap(ex);
             int? code = ErrorCodeOf(ex);
-            string message = ex.Message.Trim();
+            string message = CleanMessage(ex.Message);
             return code is null ? $"{ex.GetType().Name}: {message}" : $"{ex.GetType().Name} ({code}): {message}";
+        }
+
+        /// <summary>
+        /// RFmx messages end with "Error code: -686283" (plus blank lines); the code is reported
+        /// separately, so drop those lines and join the rest into one line.
+        /// </summary>
+        internal static string CleanMessage(string message) =>
+            string.Join(" ", message
+                .Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(line => line.Trim())
+                .Where(line => line.Length > 0 && !line.StartsWith("Error code:", StringComparison.OrdinalIgnoreCase)));
+
+        /// <summary>Classifies a personality's check from its steps.</summary>
+        internal static RfmxLicenseStatus Classify(IReadOnlyList<RfmxCheckStep> steps)
+        {
+            if (steps.Count > 0 && steps.All(s => s.Succeeded))
+                return RfmxLicenseStatus.Usable;
+            if (steps.Any(IsLicenseFailure))
+                return RfmxLicenseStatus.NotLicensed;
+            if (steps.Any(s => !s.Succeeded && s.ErrorCode == NotSupportedOnSessionErrorCode))
+                return RfmxLicenseStatus.NotSupported;
+            return RfmxLicenseStatus.Error;
         }
 
         internal static bool IsLicenseFailure(RfmxCheckStep step) =>
@@ -305,24 +340,16 @@ namespace Noffz.NiSoftware.Rfmx
 
             private RfmxLicenseCheckResult Result()
             {
-                RfmxLicenseStatus status;
-                string message;
-                if (_steps.Count > 0 && _steps.All(s => s.Succeeded))
+                RfmxLicenseStatus status = Classify(_steps);
+                var failed = _steps.FirstOrDefault(s => !s.Succeeded);
+                string message = status switch
                 {
-                    status = RfmxLicenseStatus.Usable;
-                    message = "Installed and licensed.";
-                }
-                else if (_steps.Any(IsLicenseFailure))
-                {
-                    status = RfmxLicenseStatus.NotLicensed;
-                    message = "Not licensed: activate it in NI License Manager.";
-                }
-                else
-                {
-                    status = RfmxLicenseStatus.Error;
-                    var failed = _steps.FirstOrDefault(s => !s.Succeeded);
-                    message = failed == null ? "Check did not complete." : $"{failed.Name} failed: {failed.Error}";
-                }
+                    RfmxLicenseStatus.Usable => "Installed and licensed.",
+                    RfmxLicenseStatus.NotLicensed => "Not licensed: activate it in NI License Manager.",
+                    RfmxLicenseStatus.NotSupported =>
+                        $"License not checked: the simulated instrument ({_sessionOptions}) doesn't support this personality.",
+                    _ => failed == null ? "Check did not complete." : $"{failed.Name} failed: {failed.Error}",
+                };
 
                 return new RfmxLicenseCheckResult(_personality, status, message, _assemblyVersion, _enabledMeasurement, _steps.ToArray());
             }

@@ -32,6 +32,62 @@ namespace Noffz.NiSoftware.Tests
         }
 
         [Fact]
+        public void Classify_AllStepsSucceeded_IsUsable()
+        {
+            var steps = new[] { new RfmxCheckStep("create-signal", true, 1), new RfmxCheckStep("commit", true, 1) };
+
+            Assert.Equal(RfmxLicenseStatus.Usable, RfmxLicenseChecker.Classify(steps));
+        }
+
+        [Fact]
+        public void Classify_LicenseErrorAtCommit_IsNotLicensed()
+        {
+            var steps = new[] { new RfmxCheckStep("create-signal", true, 1), new RfmxCheckStep("commit", false, 1, "License verification for RFmxBT Failed.", -686283) };
+
+            Assert.Equal(RfmxLicenseStatus.NotLicensed, RfmxLicenseChecker.Classify(steps));
+        }
+
+        [Fact]
+        public void Classify_NotSupportedOnSession_IsNotSupported()
+        {
+            // VNA committed on a simulated VST, from the reference PXI.
+            var steps = new[] { new RfmxCheckStep("commit", false, 1, "Specified operation could not be completed as the calling function is not supported on the Initialized RFmx Session.", -380016) };
+
+            Assert.Equal(RfmxLicenseStatus.NotSupported, RfmxLicenseChecker.Classify(steps));
+        }
+
+        [Fact]
+        public void Classify_OtherFailure_IsError()
+        {
+            var steps = new[] { new RfmxCheckStep("commit", false, 1, "No Measurements have been enabled in specified signal or list step instance.", -380440) };
+
+            Assert.Equal(RfmxLicenseStatus.Error, RfmxLicenseChecker.Classify(steps));
+        }
+
+        [Fact]
+        public void Classify_NoSteps_IsError()
+        {
+            Assert.Equal(RfmxLicenseStatus.Error, RfmxLicenseChecker.Classify([]));
+        }
+
+        [Fact]
+        public void CleanMessage_DropsErrorCodeLinesAndJoinsTheRest()
+        {
+            string raw = "NationalInstruments.RFmx.BTMX: -686283: License verification for RFmxBT Failed. Please activate your licenses from the NI License Manager.\r\n\r\n\r\nError code: -686283";
+
+            Assert.Equal(
+                "NationalInstruments.RFmx.BTMX: -686283: License verification for RFmxBT Failed. Please activate your licenses from the NI License Manager.",
+                RfmxLicenseChecker.CleanMessage(raw));
+        }
+
+        [Fact]
+        public void Vna_IsCheckedOnASimulatedVna()
+        {
+            Assert.Equal("5633", RfmxPersonalities.Vna.SimulatedModel);
+            Assert.Null(RfmxPersonalities.Lte.SimulatedModel);
+        }
+
+        [Fact]
         public void IsLicenseFailure_SucceededStep_IsNotAFailure()
         {
             Assert.False(RfmxLicenseChecker.IsLicenseFailure(new RfmxCheckStep("commit", true, 1)));
@@ -68,6 +124,7 @@ namespace Noffz.NiSoftware.Tests
                     output.WriteLine($"{"",-10} {s.Name}: {s.Error}");
             }
 
+            // Usable, NotLicensed, NotInstalled and NotSupported are all real answers; Error means the check itself broke.
             Assert.DoesNotContain(results, r => r.Status == RfmxLicenseStatus.Error);
         }
     }
