@@ -3,8 +3,8 @@
   <!--
     Command-line wrapper around Noffz.NiSoftware's RfmxLicenseChecker, for people (support, setup)
     and for processes that can't load RFmx in-process. Built for both runtimes so they can be compared:
-      dotnet run -f net48 -- ...            (.NET Framework, like TestStand)
-      dotnet run -f net10.0-windows -- ...  (modern .NET)
+      dotnet run -f net48  ...            (.NET Framework, like TestStand)
+      dotnet run -f net10.0-windows ...  (modern .NET)
     64-bit, because RFmx's drivers are 64-bit.
   -->
   <PropertyGroup>
