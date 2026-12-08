@@ -73,7 +73,8 @@ namespace Noffz.NiSoftware.Rfmx
     ///
     /// RFmx is loaded by reflection from the installed assemblies, so this works with whatever RFmx
     /// version a station has, without a compile-time dependency. RFmx's .NET assemblies target
-    /// .NET Framework; this works in .NET Framework processes (e.g. TestStand). Expect ~7 s for RFmx to
+    /// .NET Framework (e.g. TestStand); on modern .NET their GAC dependencies are resolved by
+    /// FrameworkAssemblyResolver. Expect ~7 s for RFmx to
     /// start up, then ~1-3 s per personality. Requires a 64-bit process.
     /// </remarks>
     public static class RfmxLicenseChecker
@@ -107,6 +108,11 @@ namespace Noffz.NiSoftware.Rfmx
                     results.Add(NotInstalled(p, $"RFmx is not installed ({InstrAssemblyFileName} not found in {assemblyDir})."));
                 return results;
             }
+
+#if NET
+            // Modern .NET doesn't search the GAC, where NI installs RFmx's dependencies (e.g. NationalInstruments.Common).
+            FrameworkAssemblyResolver.Install(assemblyDir);
+#endif
 
             Type instrType;
             try
