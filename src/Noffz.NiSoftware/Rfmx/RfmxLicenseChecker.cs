@@ -20,8 +20,9 @@ namespace Noffz.NiSoftware.Rfmx
         NotInstalled,
 
         /// <summary>
-        /// The simulated instrument doesn't support this personality (error -380016), so its license
-        /// couldn't be checked. See <see cref="RfmxPersonality.SimulatedModel"/>.
+        /// The license couldn't be checked: the personality needs instrument-specific setup
+        /// (<see cref="RfmxPersonality.LicenseCheckSupported"/> is false), or the simulated instrument
+        /// doesn't support it (error -380016).
         /// </summary>
         NotSupported,
 
@@ -55,10 +56,7 @@ namespace Noffz.NiSoftware.Rfmx
         /// </summary>
         public string? AssemblyDirectory { get; set; }
 
-        /// <summary>
-        /// VST model to simulate, e.g. "5841". Any model the installed RFmx supports works.
-        /// Personalities with their own <see cref="RfmxPersonality.SimulatedModel"/> (e.g. VNA) use that instead.
-        /// </summary>
+        /// <summary>VST model to simulate, e.g. "5841". Any model the installed RFmx supports works.</summary>
         public string SimulatedModel { get; set; } = "5841";
 
         /// <summary>
@@ -112,13 +110,30 @@ namespace Noffz.NiSoftware.Rfmx
 
             HashSet<RfmxPersonality>? installed = FindInstalledWithNipkg(requested, options);
 
+            // Answer what we can without RFmx first: not installed (per nipkg), or no supported check.
+            var toCheck = new List<RfmxPersonality>();
+            foreach (var personality in requested)
+            {
+                if (installed != null && !installed.Contains(personality))
+                    results.Add(NotInstalled(personality, "Not installed (no runtime package in NI Package Manager)."));
+                else if (!personality.LicenseCheckSupported)
+                    results.Add(new RfmxLicenseCheckResult(personality, RfmxLicenseStatus.NotSupported,
+                        $"License not checked: {personality.Name} needs instrument-specific setup that this check doesn't do.",
+                        null, null, Array.Empty<RfmxCheckStep>()));
+                else
+                    toCheck.Add(personality);
+            }
+
+            if (toCheck.Count == 0)
+                return InRequestedOrder(results, requested);
+
             string assemblyDir = options.AssemblyDirectory ?? DefaultAssemblyDirectory;
             string instrPath = Path.Combine(assemblyDir, InstrAssemblyFileName);
             if (!File.Exists(instrPath))
             {
-                foreach (var p in requested)
+                foreach (var p in toCheck)
                     results.Add(NotInstalled(p, $"RFmx is not installed ({InstrAssemblyFileName} not found in {assemblyDir})."));
-                return results;
+                return InRequestedOrder(results, requested);
             }
 
 #if NET
@@ -133,20 +148,15 @@ namespace Noffz.NiSoftware.Rfmx
             }
             catch (Exception ex)
             {
-                foreach (var p in requested)
+                foreach (var p in toCheck)
                     results.Add(new RfmxLicenseCheckResult(p, RfmxLicenseStatus.Error,
                         $"Could not load RFmx: {Describe(ex)}", null, null, Array.Empty<RfmxCheckStep>()));
-                return results;
+                return InRequestedOrder(results, requested);
             }
 
-            foreach (var personality in requested)
+            string sessionOptions = $"Simulate=1, DriverSetup=Model:{options.SimulatedModel}";
+            foreach (var personality in toCheck)
             {
-                if (installed != null && !installed.Contains(personality))
-                {
-                    results.Add(NotInstalled(personality, "Not installed (no runtime package in NI Package Manager)."));
-                    continue;
-                }
-
                 string? assemblyPath = FindPersonalityAssembly(assemblyDir, personality);
                 if (assemblyPath == null)
                 {
@@ -155,13 +165,15 @@ namespace Noffz.NiSoftware.Rfmx
                     continue;
                 }
 
-                string model = personality.SimulatedModel ?? options.SimulatedModel;
-                string sessionOptions = $"Simulate=1, DriverSetup=Model:{model}";
                 results.Add(new PersonalityCheck(personality, assemblyPath, instrType, sessionOptions).Run());
             }
 
-            return results;
+            return InRequestedOrder(results, requested);
         }
+
+        private static IReadOnlyList<RfmxLicenseCheckResult> InRequestedOrder(
+            List<RfmxLicenseCheckResult> results, List<RfmxPersonality> requested) =>
+            results.OrderBy(r => requested.IndexOf(r.Personality)).ToList();
 
         /// <summary>Checks one personality.</summary>
         public static RfmxLicenseCheckResult Check(RfmxPersonality personality, RfmxLicenseCheckOptions? options = null) =>

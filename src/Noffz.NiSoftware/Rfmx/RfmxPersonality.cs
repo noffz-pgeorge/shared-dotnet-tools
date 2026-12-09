@@ -14,10 +14,12 @@ namespace Noffz.NiSoftware.Rfmx
     public sealed record RfmxPersonality(string Name, string PackageKey, string AssemblyKey)
     {
         /// <summary>
-        /// Instrument model to simulate when checking this personality's license, if a VST won't do
-        /// (e.g. "5633" for VNA). Null means use the checker's default (a VST).
+        /// Whether <see cref="RfmxLicenseChecker"/> can check this personality's license with a default
+        /// configuration. False for personalities that need instrument-specific setup before Commit
+        /// (e.g. VNA needs a VNA instrument and a frequency list), where a failure wouldn't show whether
+        /// the license or the configuration was the problem.
         /// </summary>
-        public string? SimulatedModel { get; init; }
+        public bool LicenseCheckSupported { get; init; } = true;
 
         public override string ToString() => Name;
     }
@@ -36,7 +38,8 @@ namespace Noffz.NiSoftware.Rfmx
         public static readonly RfmxPersonality SpecAn = new("SpecAn", "specan", "SpecAn");
         public static readonly RfmxPersonality Tdscdma = new("Tdscdma", "tdscdma", "Tdscdma");
         public static readonly RfmxPersonality Uwb = new("Uwb", "uwb", "Uwb");
-        public static readonly RfmxPersonality Vna = new("Vna", "vna", "Vna") { SimulatedModel = "5633" }; // needs a VNA, not a VST
+        // Needs a VNA (not a VST) and a frequency list before Commit; not checked.
+        public static readonly RfmxPersonality Vna = new("Vna", "vna", "Vna") { LicenseCheckSupported = false };
         public static readonly RfmxPersonality Wcdma = new("Wcdma", "wcdma", "Wcdma");
         public static readonly RfmxPersonality Wlan = new("Wlan", "wlan", "Wlan");
 

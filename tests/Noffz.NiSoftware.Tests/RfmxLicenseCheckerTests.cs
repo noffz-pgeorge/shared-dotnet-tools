@@ -81,10 +81,21 @@ namespace Noffz.NiSoftware.Tests
         }
 
         [Fact]
-        public void Vna_IsCheckedOnASimulatedVna()
+        public void Check_PersonalityWithoutSupportedCheck_IsNotSupported_WithoutNeedingRfmx()
         {
-            Assert.Equal("5633", RfmxPersonalities.Vna.SimulatedModel);
-            Assert.Null(RfmxPersonalities.Lte.SimulatedModel);
+            // VNA on the reference PXI: a simulated VST can't run it (-380016), and a simulated 5633
+            // fails Commit on an empty frequency list (-686760), so its license can't be checked generically.
+            var options = new RfmxLicenseCheckOptions
+            {
+                AssemblyDirectory = Path.Combine(Path.GetTempPath(), $"no-rfmx-{Guid.NewGuid():N}"),
+                UseNiPackageManager = false,
+            };
+
+            var results = RfmxLicenseChecker.Check([RfmxPersonalities.Lte, RfmxPersonalities.Vna], options);
+
+            Assert.Equal(new[] { "Lte", "Vna" }, results.Select(r => r.Personality.Name)); // requested order kept
+            Assert.Equal(RfmxLicenseStatus.NotInstalled, results[0].Status);
+            Assert.Equal(RfmxLicenseStatus.NotSupported, results[1].Status);
         }
 
         [Fact]
