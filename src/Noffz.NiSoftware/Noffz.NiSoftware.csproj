@@ -1,0 +1,26 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net472;net10.0-windows</TargetFrameworks>
+    <RootNamespace>Noffz.NiSoftware</RootNamespace>
+    <AssemblyName>Noffz.NiSoftware</AssemblyName>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+
+    <PackageId>Noffz.NiSoftware</PackageId>
+    <Version>1.0.0</Version>
+    <Authors>Peter George</Authors>
+    <Company>Noffz Technologies</Company>
+    <Description>Fills gaps in NI software APIs: installed NI packages (via NI Package Manager), installed RFmx personalities, and RFmx personality license checks.</Description>
+  </PropertyGroup>
+
+  <!-- Lets `dotnet build` compile net472 without the .NET Framework Developer Pack installed -->
+  <ItemGroup Condition="'$(TargetFramework)' == 'net472'">
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="Noffz.NiSoftware.Tests" />
+  </ItemGroup>
+
+</Project>

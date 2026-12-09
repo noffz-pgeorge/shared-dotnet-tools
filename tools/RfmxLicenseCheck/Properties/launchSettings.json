@@ -1,0 +1,15 @@
+﻿{
+  "profiles": {
+    "All personalities": {
+      "commandName": "Project"
+    },
+    "UWT personalities": {
+      "commandName": "Project",
+      "commandLineArgs": "Bluetooth Gsm Lte NR SpecAn Uwb Wcdma Wlan"
+    },
+    "UWT personalities (JSON)": {
+      "commandName": "Project",
+      "commandLineArgs": "Bluetooth Gsm Lte NR SpecAn Uwb Wcdma Wlan --json"
+    }
+  }
+}
