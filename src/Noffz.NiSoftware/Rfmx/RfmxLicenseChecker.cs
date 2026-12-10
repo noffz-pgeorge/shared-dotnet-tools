@@ -185,6 +185,17 @@ namespace Noffz.NiSoftware.Rfmx
         public static bool IsUsable(string personality) =>
             Check(RfmxPersonalities.Find(personality)).IsUsable;
 
+        /// <summary>
+        /// Returns the names of the given personalities that are usable (installed and licensed), in the
+        /// order given, e.g. { "LTE", "UWB", "BLUETOOTH" } -> { "Lte", "Bluetooth" } when UWB isn't installed.
+        /// Names in the result are <see cref="RfmxPersonality.Name"/>.
+        /// </summary>
+        public static string[] GetUsablePersonalities(string[] personalities) =>
+            Check(personalities.Select(RfmxPersonalities.Find))
+                .Where(r => r.IsUsable)
+                .Select(r => r.Personality.Name)
+                .ToArray();
+
         /// <summary>Returns the names of the given personalities that are not usable (empty if all are).</summary>
         public static string[] GetUnusablePersonalities(string[] personalities) =>
             Check(personalities.Select(RfmxPersonalities.Find))

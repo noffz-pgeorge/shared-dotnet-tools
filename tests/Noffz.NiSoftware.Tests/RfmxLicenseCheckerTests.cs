@@ -118,6 +118,20 @@ namespace Noffz.NiSoftware.Tests
             Assert.All(results, r => Assert.Equal(RfmxLicenseStatus.NotInstalled, r.Status));
         }
 
+        [Fact]
+        public void GetUsableAndUnusable_SplitTheRequestedPersonalities()
+        {
+            // Uses the real machine's RFmx if present; on a machine without it, nothing is usable.
+            string[] requested = { "LTE", "BLUETOOTH", "VNA" };
+
+            string[] usable = RfmxLicenseChecker.GetUsablePersonalities(requested);
+            string[] unusable = RfmxLicenseChecker.GetUnusablePersonalities(requested);
+
+            // Every requested personality lands in exactly one list, as RfmxPersonality.Name.
+            Assert.Equal(new[] { "Lte", "Bluetooth", "Vna" }.OrderBy(n => n), usable.Concat(unusable).OrderBy(n => n));
+            Assert.Contains("Vna", unusable); // VNA's license can't be checked, so it's never reported usable
+        }
+
         /// <summary>
         /// The .NET 10 experiment: can RFmx's .NET Framework assemblies be used in-process here?
         /// Run on a machine with RFmx. Slow (~15 s), so explicit only.
